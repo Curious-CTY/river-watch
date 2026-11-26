@@ -39,19 +39,65 @@
   .err{color:var(--barriers);font-weight:600}
   details summary{cursor:pointer;font-weight:600}
   code{background:#eef3f8;padding:1px 4px;border-radius:3px}
+  /* ---- friendly dashboard layer ---- */
+  body{background:linear-gradient(180deg,#eaf2fa 0,#f5f8fb 320px)}
+  header{background:linear-gradient(120deg,#0f3a63,#1f6fb2);padding:20px 24px;display:flex;align-items:center;gap:14px}
+  header .logo{font-size:2.1rem;line-height:1}
+  header h1{font-size:1.6rem;letter-spacing:.3px}
+  .card{border-radius:14px;box-shadow:0 1px 3px rgba(16,40,70,.06)}
+  h2{display:flex;align-items:center;gap:8px}
+  .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center}
+  .stat .ico{font-size:1.6rem}
+  .stat .n{font-size:1.5rem;font-weight:800;line-height:1}
+  .stat .t{font-size:.8rem;color:var(--muted)}
+  .stat.Normal{border-left:6px solid var(--normal)} .stat.Standby{border-left:6px solid var(--standby)} .stat.Barriers{border-left:6px solid var(--barriers)}
+  .stat.Normal,.stat.Standby,.stat.Barriers{background:#fff;color:var(--ink)}
+  .health span{display:inline-block;margin-right:8px;font-size:.82rem}
+  .ok{color:var(--normal);font-weight:700} .bad{color:var(--barriers);font-weight:700}
+  .towns{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .town{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;border-top:6px solid #999}
+  .town.Normal{border-top-color:var(--normal)} .town.Standby{border-top-color:var(--standby);background:#fffaf2} .town.Barriers{border-top-color:var(--barriers);background:#fff6f6}
+  .town .top{display:flex;justify-content:space-between;align-items:center}
+  .town h3{margin:0;font-size:1.05rem}
+  .town .sub{font-size:.8rem;color:var(--muted)}
+  .town .act{font-size:.85rem;margin-top:6px}
+  .meter{position:relative;height:10px;background:#e9eef3;border-radius:6px;margin:12px 0 4px;overflow:visible}
+  .meter .fill{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+  .meter .mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:#556}
+  .meter .mark span{position:absolute;top:-16px;left:-10px;font-size:.68rem;color:var(--muted)}
+  .meterlbl{font-size:.75rem;color:var(--muted);display:flex;justify-content:space-between}
+  .pill{display:inline-block;font-size:.75rem;border-radius:10px;padding:1px 8px;margin:4px 4px 0 0;background:#eef3f8}
+  .pill.flagp{background:#f3e5f5;color:var(--flag);font-weight:600}
+  .pill.warnp{background:#fff3e0;color:#8a4b00}
+  .pill.crewp{background:#e3f2fd;color:#0d47a1;font-weight:600}
+  .crews{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+  .crew{background:#f7fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.88rem}
+  .qbtn{border-radius:20px !important}
+  .answer{border-radius:10px}
 </style>
 </head>
 <body>
 <header>
-  <h1>River Watch</h1>
-  <p>Decision support for the shared flood response team – eight towns, three crews, Flood Plan 2026/27</p>
+  <div class="logo">🌊</div>
+  <div><h1>River Watch</h1>
+  <p>Decision support for the shared flood response team – eight towns, three crews, Flood Plan 2026/27</p></div>
 </header>
 <div class="warnline"><strong>AI can make mistakes; a person makes the final decision.</strong>
   River Watch recommends. The Duty Officer decides each town's level by 16:00 and records the decision and the reason.</div>
 <main>
 
+<div class="strip" id="strip"></div>
+
+<section class="card">
+  <h2>🗺️ Tonight at a glance <span class="small" id="glanceTime" style="font-weight:400"></span></h2>
+  <div class="health small" id="health"></div>
+  <div class="towns" id="townCards" style="margin-top:10px"><div class="small">Loading live data…</div></div>
+  <div class="crews" id="crewCards"></div>
+</section>
+
 <section class="card" id="settings">
-  <h2>1. Settings (your AI key stays in this browser only)</h2>
+  <h2>🔑 1. Settings (your AI key stays in this browser only)</h2>
   <div class="row">
     <div style="flex:3"><input type="password" id="key" placeholder="Paste your Google Gemini API key (from aistudio.google.com)" autocomplete="off"></div>
     <div style="flex:1.2"><input type="text" id="model" value="gemini-2.5-flash" title="Gemini model ID"></div>
@@ -67,7 +113,7 @@
 </section>
 
 <section class="card">
-  <h2>2. Ask River Watch</h2>
+  <h2>💬 2. Ask River Watch</h2>
   <div>
     <button class="secondary qbtn">What is tonight's plan?</button>
     <button class="secondary qbtn">Why is Fermoy at that level?</button>
@@ -82,23 +128,25 @@
 </section>
 
 <section class="card">
-  <h2>3. Tonight's plan – the working (computed by code, not by the AI)</h2>
-  <div class="small" id="fetchInfo">Press “Refresh data only” or ask a question to load live data.</div>
+  <details open>
+  <summary>🧮 3. Show the working – every number, its source and date (computed by code, not by the AI)</summary>
+  <div class="small" id="fetchInfo" style="margin-top:8px">Press “Refresh data only” or ask a question to load live data.</div>
   <div class="tablewrap"><table id="planTable"></table></div>
-  <h2 style="margin-top:14px">Crews</h2>
+  <h2 style="margin-top:14px">👷 Crews</h2>
   <div class="tablewrap"><table id="crewTable"></table></div>
-  <h2 style="margin-top:14px">Warnings read from Met Éireann</h2>
+  <h2 style="margin-top:14px">⚠️ Warnings read from Met Éireann</h2>
   <div class="tablewrap"><table id="warnTable"></table></div>
+  </details>
 </section>
 
 <section class="card">
-  <h2>4. Area Manager – high-flow events per winter (from stored history)</h2>
+  <h2>📊 4. Area Manager – high-flow events per winter (from stored history)</h2>
   <div class="tablewrap"><table id="histTable"></table></div>
   <p class="small" id="histInfo"></p>
 </section>
 
 <section class="card">
-  <h2>Sources</h2>
+  <h2>📚 Sources</h2>
   <ul class="small">
     <li><strong>River flow forecast and history:</strong> Open-Meteo Flood API (<code>flood-api.open-meteo.com/v1/flood</code>), variable <code>river_discharge</code> (daily, m³/s), based on the Copernicus Emergency Management Service GloFAS v4 model. Open-Meteo data is CC BY 4.0. Read live at each question (forecast) – history 2016-01-01 to 2025-12-31 computed once and stored in <code>history_summary.json</code>.</li>
     <li><strong>Weather warnings:</strong> Met Éireann open data, <code>www.met.ie/Open_Data/json/warning_IRELAND.json</code>. Source: Met Éireann (Met Éireann open data licence, attribution required). Read live at each question. Counties are matched by Met Éireann region codes (e.g. EI04 = Cork).</li>
@@ -371,6 +419,49 @@ function renderPlan(live, plan){
   for (const w of live.warnings) wt += `<tr><td>${esc(w.level)}</td><td>${esc(w.type)}</td><td>${esc((w.regions||[]).map(r=>r+(CODE_TO_COUNTY[r]?'='+CODE_TO_COUNTY[r]:'')).join(', '))}</td><td>${esc(w.onset)}</td><td>${esc(w.expiry)}</td></tr>`;
   $('warnTable').innerHTML = wt;
 }
+const ICON = {Normal:'✅', Standby:'⚠️', Barriers:'🚧', Unknown:'❔'};
+function renderDashboard(live, plan){
+  const count = l => plan.towns.filter(t=>t.final===l).length;
+  const flags = plan.towns.reduce((n,t)=>n+t.flags.length,0);
+  const reh = plan.towns.some(t=>t.rehearsal.length);
+  $('strip').innerHTML =
+    `<div class="stat Barriers"><div class="ico">🚧</div><div><div class="n">${count('Barriers')}</div><div class="t">Barriers tonight</div></div></div>`+
+    `<div class="stat Standby"><div class="ico">⚠️</div><div><div class="n">${count('Standby')}</div><div class="t">Standby</div></div></div>`+
+    `<div class="stat Normal"><div class="ico">✅</div><div><div class="n">${count('Normal')}</div><div class="t">Normal</div></div></div>`+
+    `<div class="stat"><div class="ico">⚑</div><div><div class="n">${flags}</div><div class="t">Flags to Area Manager</div></div></div>`+
+    `<div class="stat"><div class="ico">🌧️</div><div><div class="n">${live.warnOk ? live.warnings.length : '?'}</div><div class="t">Met Éireann warnings in feed</div></div></div>`+
+    (reh ? `<div class="stat" style="background:#fff3cd"><div class="ico">🧪</div><div><div class="n">ON</div><div class="t">Rehearsal values in use</div></div></div>` : '');
+  const okSheet = live.sheet.length > 0, okFc = Object.keys(live.forecast).length > 0;
+  $('health').innerHTML = `Live sources: <span class="${okSheet?'ok':'bad'}">${okSheet?'✓':'✗'} Team Sheet</span><span class="${okFc?'ok':'bad'}">${okFc?'✓':'✗'} River forecast</span><span class="${live.warnOk?'ok':'bad'}">${live.warnOk?'✓':'✗'} Met Éireann warnings</span><span class="ok">✓ 10-year history</span>`;
+  $('glanceTime').textContent = '· data read ' + new Date(live.fetchedAt).toLocaleString('en-IE');
+  let html = '';
+  for (const t of plan.towns){
+    if (t.error){ html += `<div class="town"><h3>${esc(t.town)}</h3><div class="err">${esc(t.error)}</div></div>`; continue; }
+    const scale = Math.max(t.p99 * 1.3, t.peak * 1.05);
+    const pct = v => Math.min(100, v / scale * 100);
+    const colour = t.peak >= t.p99 ? 'var(--barriers)' : t.peak >= t.p95 ? 'var(--standby)' : 'var(--normal)';
+    const pills = [
+      t.crew ? `<span class="pill crewp">👷 ${esc(t.crew)} crew</span>` : '',
+      ...t.warnings.map(w=>`<span class="pill warnp">🌧️ ${esc(w.level)} ${esc(w.type||'')}${w.source.startsWith('REHEARSAL')?' (rehearsal)':''}</span>`),
+      t.rehearsal.length ? `<span class="pill" style="background:#fff3cd">🧪 rehearsal value</span>` : '',
+      ...t.flags.map(f=>`<span class="pill flagp" title="${esc(f)}">⚑ flag to Area Manager</span>`),
+      !t.barrierOk ? `<span class="pill">no barrier set</span>` : ''
+    ].join('');
+    html += `<div class="town ${t.final}">
+      <div class="top"><h3>${ICON[t.final]||''} ${esc(t.town)}</h3>${lvl(t.final)}</div>
+      <div class="sub">${esc(t.river)} · ${esc(t.counties.join(' / '))}</div>
+      <div class="meter"><div class="fill" style="width:${pct(t.peak)}%;background:${colour}"></div>
+        <div class="mark" style="left:${pct(t.p95)}%"><span>95th</span></div><div class="mark" style="left:${pct(t.p99)}%"><span>99th</span></div></div>
+      <div class="meterlbl"><span>peak <strong>${esc(r1(t.peak))}</strong> m³/s</span><span>${esc(t.p95)} / ${esc(t.p99)}</span></div>
+      <div class="act">${esc(t.action)}</div>
+      <div>${pills}</div>
+    </div>`;
+  }
+  $('townCards').innerHTML = html;
+  $('crewCards').innerHTML = plan.crews.map(c=>`<div class="crew"><strong>👷 ${esc(c.base)} crew</strong> · ${c.assigned.length}/${CREW_CAPACITY} places used<br>
+     ${c.assigned.length ? 'Going to: <strong>'+esc(c.assigned.join(', '))+'</strong>' : 'No barrier job tonight'}<br>
+     <span class="small">Can work in: ${esc(c.allowed.join(', ')||'—')}${c.note?' · '+esc(c.note):''}</span></div>`).join('');
+}
 function renderHistory(hist){
   const am = areaManager(hist);
   const winters = Object.keys(hist.towns[0].winter_events);
@@ -449,7 +540,7 @@ let LAST = null;
 async function refresh(question){
   const live = await loadLive();
   const plan = computePlan(live, null);
-  renderPlan(live, plan); renderHistory(live.hist);
+  renderPlan(live, plan); renderDashboard(live, plan); renderHistory(live.hist);
   let scenario = null, scenarioPlan = null;
   if (question){ scenario = detectScenario(question, live.sheet); if (scenario) scenarioPlan = computePlan(live, scenario); }
   LAST = {live, plan};
