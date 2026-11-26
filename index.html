@@ -100,7 +100,7 @@
   <h2>🔑 1. Settings (your AI key stays in this browser only)</h2>
   <div class="row">
     <div style="flex:3"><input type="password" id="key" placeholder="Paste your Google Gemini API key (from aistudio.google.com)" autocomplete="off"></div>
-    <div style="flex:1.2"><input type="text" id="model" value="gemini-2.5-flash" title="Gemini model ID"></div>
+    <div style="flex:1.2"><input type="text" id="model" value="gemini-3.1-flash-lite" title="Gemini model ID (editable)"></div>
   </div>
   <div class="row" style="margin-top:6px">
     <div style="flex:none">
@@ -109,7 +109,7 @@
     </div>
     <div class="small" id="keyStatus"></div>
   </div>
-  <p class="small">Provider: Google Gemini (default model <code>gemini-2.5-flash</code>). The key is saved only in this browser's local storage and is sent only to Google's Gemini API. It is never in this page's code or on GitHub.</p>
+  <p class="small">Provider: Google Gemini (default model <code>gemini-3.1-flash-lite</code>; you can type another Gemini model ID in the box). The key is saved only in this browser's local storage and is sent only to Google's Gemini API. It is never in this page's code or on GitHub.</p>
 </section>
 
 <section class="card">
@@ -164,8 +164,9 @@ const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tq
 const FLOOD_URL = 'https://flood-api.open-meteo.com/v1/flood';
 const WARN_URL  = 'https://www.met.ie/Open_Data/json/warning_IRELAND.json';
 const HIST_URL  = 'history_summary.json';
-// Gemini 2.5 Flash paid-tier prices, USD per 1M tokens (ai.google.dev/gemini-api/docs/pricing, checked 2026-11-26)
-const PRICE_IN = 0.30, PRICE_OUT = 2.50;
+// Paid-tier prices, USD per 1M tokens (ai.google.dev/gemini-api/docs/pricing, checked 2026-11-26). Free tier = $0.
+const PRICES = {'gemini-3.1-flash-lite':[0.25,1.50], 'gemini-3.5-flash':[1.50,9.00], 'gemini-3-flash-preview':[0.50,3.00], 'gemini-2.5-flash':[0.30,2.50], 'gemini-2.5-flash-lite':[0.10,0.40]};
+const priceFor = m => PRICES[m] || null;
 
 // Met Éireann region codes (from Met Éireann's warning feed description, June 2020)
 const COUNTY_CODES = {Carlow:'EI01',Cavan:'EI02',Clare:'EI03',Cork:'EI04',Donegal:'EI06',Dublin:'EI07',Galway:'EI10',Kerry:'EI11',
@@ -506,11 +507,14 @@ function bump(k, by){ try { const v = (parseFloat(localStorage.getItem(k))||0) +
 async function askGemini(question, context){
   const key = getKey() || $('key').value.trim();
   if (!key) throw new Error('No API key: paste your Gemini key in Settings and press Save key.');
-  const model = $('model').value.trim() || 'gemini-2.5-flash';
+  const model = $('model').value.trim() || 'gemini-3.1-flash-lite';
+  try { localStorage.setItem('rw_model', model); } catch(e){}
   const system = `You are River Watch, a decision-support assistant for an Irish flood response team (Duty Officer Aoife Brennan and the Area Manager).
 Answer ONLY from the DATA below, which code computed from live sources at ${context.fetchedAt}. Never invent or recompute numbers; never change a level the code computed. Code applied the Flood Plan; you explain it in plain English.
 Rules for every answer:
+- Answer only the question asked. Do not add the Area Manager answer or the out-of-scope notice unless the question is about them.
 - Be short and clear for a non-technical reader. Use a compact table for the plan (town, level, reason, crew).
+- Give each forecast peak with its own date (peak_date), and always show the 99th percentile next to the 95th.
 - Show the numbers used and where each came from (source and date), e.g. "peak 45.2 m³/s, Open-Meteo/GloFAS forecast for 2026-11-27; 99th percentile 41.5 from 2016–2025 history".
 - If any value is a REHEARSAL value from the Sheet, say so clearly. If a value is HYPOTHETICAL (what-if), say so.
 - Mention flags to the Area Manager (no barrier set, no crew place).
@@ -567,9 +571,9 @@ async function onAsk(qText){
     $('status').textContent = 'Asking Gemini to explain the computed plan…';
     const ans = await askGemini(q, ctx);
     const u = ans.usage, inT = u.promptTokenCount||0, outT = (u.candidatesTokenCount||0) + (u.thoughtsTokenCount||0);
-    const cost = (inT*PRICE_IN + outT*PRICE_OUT)/1e6;
+    const pr = priceFor(ans.model); const cost = pr ? (inT*pr[0] + outT*pr[1])/1e6 : 0;
     const n = bump('rw_questions', 1), tot = bump('rw_cost_usd', cost);
-    addTurn(q, md(ans.text) + `<p class="small">Model ${esc(ans.model)} · ${inT} input + ${outT} output tokens ≈ $${cost.toFixed(4)} at paid-tier prices (free tier: $0) · questions asked in this browser: ${n ?? '?'} (≈ $${tot!=null?tot.toFixed(3):'?'} total) · data fetched ${esc(new Date(ctx.fetchedAt).toLocaleString('en-IE'))}</p>`);
+    addTurn(q, md(ans.text) + `<p class="small">Model ${esc(ans.model)} · ${inT} input + ${outT} output tokens ${pr ? '≈ $'+cost.toFixed(4)+' at paid-tier prices' : '(price for this model not on the checked price list)'} (free tier: $0) · questions asked in this browser: ${n ?? '?'} (≈ $${tot!=null?tot.toFixed(3):'?'} total) · data fetched ${esc(new Date(ctx.fetchedAt).toLocaleString('en-IE'))}</p>`);
     $('status').textContent = ''; $('question').value = '';
   } catch(e){
     $('status').innerHTML = `<span class="err">${esc(e.message)}</span> – the computed plan below still shows the live working.`;
@@ -584,6 +588,7 @@ $('saveKey').addEventListener('click', ()=>{ const k=$('key').value.trim(); if(!
 $('forgetKey').addEventListener('click', ()=>{ try{ localStorage.removeItem('rw_gemini_key'); }catch(e){} $('key').value=''; keyState(); });
 function keyState(){ $('keyStatus').textContent = getKey() ? 'A key is saved in this browser.' : 'No key saved.'; }
 keyState();
+try { const m = localStorage.getItem('rw_model'); if (m) $('model').value = m; } catch(e){}
 refresh(null).catch(e=>{ $('fetchInfo').innerHTML = `<span class="err">${esc(e.message)}</span>`; });
 </script>
 </body>
