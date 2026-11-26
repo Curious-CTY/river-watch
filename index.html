@@ -312,9 +312,9 @@ function computePlan(live, scenario){
     // Rule 5: rehearsal override
     const ov = parseFloat(String(row.flow_override_m3s||'').replace(',','.'));
     t.peak = t.forecastPeak; t.peakSource = 'Open-Meteo/GloFAS forecast';
-    if (!isNaN(ov)){ t.peak = ov; t.peakSource = 'REHEARSAL value (flow_override_m3s in Sheet)'; t.rehearsal.push(`flow_override_m3s = ${ov}`); }
+    if (!isNaN(ov)){ t.peak = ov; t.peakSource = 'REHEARSAL value (flow_override_m3s in Sheet)'; t.rehearsal.push(`flow_override_m3s = ${ov}`); t.forecastPeakDate = t.peakDate; t.peakDate = null; }
     if (scenario && scenario.town.toLowerCase() === row.town.toLowerCase()){
-      t.peak = scenario.flow; t.peakSource = 'HYPOTHETICAL value from the question (what-if)'; t.hypothetical = true;
+      t.peak = scenario.flow; t.peakSource = 'HYPOTHETICAL value from the question (what-if)'; t.hypothetical = true; t.peakDate = null;
     }
     if (t.peak == null){ t.error = 'No forecast available'; towns.push(t); continue; }
     // Rule 3: flow level
@@ -549,7 +549,7 @@ async function refresh(question){
   if (question){ scenario = detectScenario(question, live.sheet); if (scenario) scenarioPlan = computePlan(live, scenario); }
   LAST = {live, plan};
   const slim = p => p && ({scenario:p.scenario, towns:p.towns.map(t=>({town:t.town, county:t.county, counties_checked_for_warnings:t.counties, river:t.river, grid_point:t.grid,
-    forecast_daily_m3s:t.forecastDays, peak_used_m3s:r1(t.peak), peak_source:t.peakSource, peak_date:t.peakDate, p95_m3s:t.p95, p99_m3s:t.p99, pct_vs_p99:t.pctAboveP99,
+    forecast_daily_m3s:t.forecastDays, peak_used_m3s:r1(t.peak), peak_source:t.peakSource, peak_date:t.peakDate || 'none (not a forecast value)', forecast_peak_m3s:r1(t.forecastPeak), p95_m3s:t.p95, p99_m3s:t.p99, pct_vs_p99:t.pctAboveP99,
     level_from_flow:LEVELS[t.flowLevel], warnings_next_48h:t.warnings, level_after_warnings:t.planLevel, barrier_set_available:t.barrierOk, crew:t.crew||null,
     barrier_rank:t.rank||null, recommended_tonight:t.final, action:t.action, flags:t.flags, rehearsal_values_used:t.rehearsal, sheet_resources:(()=>{const r=live.sheet.find(s=>s.town===t.town)||{};return {barrier_sets:r.barrier_sets,pumps:r.pumps,sandbags:r.sandbags,staff_on_call:r.staff_on_call,notes:r.notes};})(), reasons:t.reasons, error:t.error})),
     crews:p.crews.map(c=>({crew:c.base, area:c.area, can_work_tonight_in:c.allowed, assigned:c.assigned, note:c.note})), barrier_candidates_in_rank_order:p.candidates});
